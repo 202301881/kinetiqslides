@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   useDocumentStore,
   RibbonTab,
@@ -11,26 +11,63 @@ import {
   Trash2,
   Copy,
   Type,
-  Square,
-  Circle,
-  Triangle,
-  Table as TableIcon,
   CheckSquare,
   MousePointer,
   HelpCircle,
-  FileDown,
-  Sparkles,
-  Sliders,
-  Monitor,
-  Eye,
-  Tv,
   Save,
   Home,
-  FileText,
-  Activity,
+  Monitor,
+  Tv,
+  ChevronDown,
+  ChevronUp,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  ArrowUpToLine,
+  ArrowDownToLine,
   Layers,
+  ArrowUp,
+  ArrowDown,
+  Sparkles,
+  Info,
+  FileDown,
+  FileSpreadsheet,
+  FilePlus,
+  Palette,
+  Maximize2,
+  Image as ImageIcon,
+  Video,
+  Volume2,
+  FolderOpen,
 } from 'lucide-react';
-import { SlideTransitionType, AnimationPreset } from '../../types/schema';
+import {
+  SlideTransitionType,
+  SlideTransition,
+  ShapeType,
+  TextElement,
+  ShapeElement,
+  AnimationPreset,
+  TableThemeType,
+} from '../../types/schema';
+import { cn } from '../../utils/cn';
+import { ShapesDropdownMenu } from './ShapesDropdownMenu';
+import { TableDropdownMenu } from './TableDropdownMenu';
+import { TABLE_THEME_PRESETS } from '../../utils/tableFormulaEvaluator';
+import { MovableIconPickerDialog } from '../dialogs/MovableIconPickerDialog';
+import { AnimationPresetModal } from '../dialogs/AnimationPresetModal';
+import { IconDefinition } from '../../data/iconLibrary';
+import { fetchSystemAndPresetFonts } from '../../utils/fontManager';
+import { WindowControls } from '../common/WindowControls';
+import {
+  playElementAnimation,
+  playSlideTransitionPreview,
+  BEZIER_EASING_PRESETS,
+} from '../../utils/animationEngine';
 
 export const RibbonBar: React.FC = () => {
   const {
@@ -47,24 +84,148 @@ export const RibbonBar: React.FC = () => {
     activeSlideId,
     addElement,
     selectedElementIds,
+    updateElement,
+    bringElementForward,
+    sendElementBackward,
+    bringElementToFront,
+    sendElementToBack,
+    updateSlideBackground,
     updateSlideTransition,
     addAnimation,
     startPresentation,
     updateManifest,
+    registerMediaAsset,
+    loadKqsFile,
+    mediaLoadProgress,
   } = useDocumentStore();
+
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+  const kqsInputRef = useRef<HTMLInputElement>(null);
+
+  const [isRibbonCollapsed, setIsRibbonCollapsed] = useState(false);
+  const [isIconPickerOpen, setIsIconPickerOpen] = useState(false);
+  const [isAnimPresetModalOpen, setIsAnimPresetModalOpen] = useState(false);
+  const [availableFonts, setAvailableFonts] = useState<string[]>([]);
+
+  // Fetch available fonts on mount
+  useEffect(() => {
+    fetchSystemAndPresetFonts().then((fonts) => setAvailableFonts(fonts));
+  }, []);
+
+  // Throttled background color updates via rAF to avoid compositor chokes
+  const bgRafRef = useRef<number | null>(null);
+  const handleSlideBackgroundChange = (color: string) => {
+    if (bgRafRef.current) cancelAnimationFrame(bgRafRef.current);
+    bgRafRef.current = requestAnimationFrame(() => {
+      if (activeSlideId) {
+        updateSlideBackground(activeSlideId, color);
+      }
+    });
+  };
 
   const activeSlide = document.slides.find((s) => s.id === activeSlideId);
   const selectedElementId = selectedElementIds[0];
+  const selectedElement = activeSlide?.elements.find((el) => el.id === selectedElementId);
 
+  const handleImageFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const assetMeta = await registerMediaAsset(file);
+      addElement({
+        name: file.name.replace(/\.[^/.]+$/, ''),
+        type: 'image',
+        assetId: assetMeta.id,
+        objectFit: 'contain',
+        borderRadius: 8,
+        x: 340,
+        y: 180,
+        width: 480,
+        height: 360,
+        rotation: 0,
+        opacity: 1,
+        isLocked: false,
+        isHidden: false,
+        animations: [],
+        interactiveHooks: [],
+      });
+      e.target.value = '';
+    }
+  };
+
+  const handleVideoFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const assetMeta = await registerMediaAsset(file);
+      addElement({
+        name: file.name.replace(/\.[^/.]+$/, ''),
+        type: 'media',
+        mediaType: 'video',
+        assetId: assetMeta.id,
+        autoPlay: false,
+        loop: false,
+        showControls: true,
+        x: 320,
+        y: 180,
+        width: 640,
+        height: 360,
+        rotation: 0,
+        opacity: 1,
+        isLocked: false,
+        isHidden: false,
+        animations: [],
+        interactiveHooks: [],
+      });
+      e.target.value = '';
+    }
+  };
+
+  const handleAudioFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const assetMeta = await registerMediaAsset(file);
+      addElement({
+        name: file.name.replace(/\.[^/.]+$/, ''),
+        type: 'media',
+        mediaType: 'audio',
+        assetId: assetMeta.id,
+        autoPlay: false,
+        loop: false,
+        showControls: true,
+        x: 340,
+        y: 240,
+        width: 440,
+        height: 120,
+        rotation: 0,
+        opacity: 1,
+        isLocked: false,
+        isHidden: false,
+        animations: [],
+        interactiveHooks: [],
+      });
+      e.target.value = '';
+    }
+  };
+
+  const handleKqsFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      await loadKqsFile(file);
+      e.target.value = '';
+    }
+  };
+
+  // Helper for adding text
   const handleAddText = () => {
     addElement({
-      name: 'New Text',
+      name: 'Text Box',
       type: 'text',
-      content: 'Click to type text',
-      x: 300,
-      y: 300,
-      width: 400,
-      height: 80,
+      content: 'Click or double click to type',
+      x: 350,
+      y: 350,
+      width: 440,
+      height: 90,
       rotation: 0,
       opacity: 1,
       isLocked: false,
@@ -74,34 +235,61 @@ export const RibbonBar: React.FC = () => {
       fontWeight: 'normal',
       fontStyle: 'normal',
       textAlign: 'left',
-      textColor: '#f8fafc',
+      verticalAlign: 'top',
+      textColor: '#0f172a',
       animations: [],
       interactiveHooks: [],
     });
   };
 
-  const handleAddShape = (shapeType: 'rectangle' | 'circle' | 'triangle') => {
+  // Helper for adding shape from dropdown
+  const handleSelectShape = (shapeType: ShapeType) => {
+    const isRect = shapeType === 'rectangle' || shapeType === 'rounded_rectangle';
     addElement({
-      name: `${shapeType.toUpperCase()}`,
+      name: shapeType.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()),
       type: 'shape',
       shapeType,
+      fillColor: '#e0f2fe',
+      strokeColor: '#0284c7',
+      strokeWidth: 2,
+      borderRadius: shapeType === 'rounded_rectangle' ? 16 : 0,
       x: 350,
       y: 350,
-      width: 240,
-      height: 240,
+      width: 220,
+      height: isRect ? 140 : 220,
       rotation: 0,
       opacity: 1,
       isLocked: false,
       isHidden: false,
-      fillColor: '#3b82f6',
-      strokeColor: '#60a5fa',
-      strokeWidth: 2,
-      borderRadius: shapeType === 'rectangle' ? 12 : 0,
       animations: [],
       interactiveHooks: [],
     });
   };
 
+  // Helper for adding icon from modal
+  const handleSelectIcon = (icon: IconDefinition & { iconStyle?: 'solid' | 'regular' }) => {
+    const isSolid = icon.className.includes('fa-solid');
+    addElement({
+      name: `${icon.label} Icon`,
+      type: 'icon',
+      iconName: icon.id,
+      className: icon.className,
+      iconStyle: icon.iconStyle || (isSolid ? 'solid' : 'regular'),
+      color: '#065f46',
+      x: 380,
+      y: 350,
+      width: 140,
+      height: 140,
+      rotation: 0,
+      opacity: 1,
+      isLocked: false,
+      isHidden: false,
+      animations: [],
+      interactiveHooks: [],
+    });
+  };
+
+  // Helper for adding interactive components
   const handleAddInteractiveInput = () => {
     addElement({
       name: 'Interactive Input Field',
@@ -110,16 +298,20 @@ export const RibbonBar: React.FC = () => {
       placeholder: 'Student answer here...',
       defaultValue: '',
       variableBinding: 'ans_var',
+      points: 1,
       validationRule: {
         type: 'regex',
-        expected: '^[A-Za-z]+$',
+        expected: '^[a-zA-Z]+$',
+        flags: 'i',
+        shorthand: 'Has letters only (no numbers or symbols)',
+        patternName: 'Letters Only',
       },
       feedbackOnSuccess: '✅ Correct response!',
       feedbackOnFailure: '❌ Please check your answer.',
       x: 300,
       y: 400,
-      width: 500,
-      height: 64,
+      width: 560,
+      height: 70,
       rotation: 0,
       opacity: 1,
       isLocked: false,
@@ -139,7 +331,7 @@ export const RibbonBar: React.FC = () => {
       action: { type: 'trigger_hook' },
       x: 350,
       y: 450,
-      width: 260,
+      width: 280,
       height: 60,
       rotation: 0,
       opacity: 1,
@@ -163,10 +355,66 @@ export const RibbonBar: React.FC = () => {
       ],
       points: 10,
       showFeedbackImmediately: true,
+      explanation: 'Light-dependent reactions yield ATP & NADPH in the thylakoid membranes.',
+      x: 250,
+      y: 250,
+      width: 640,
+      height: 380,
+      rotation: 0,
+      opacity: 1,
+      isLocked: false,
+      isHidden: false,
+      animations: [],
+      interactiveHooks: [],
+    });
+  };
+
+  const handleInsertTable = (options: {
+    rows: number;
+    cols: number;
+    headers?: string[];
+    data?: string[][];
+    theme?: TableThemeType;
+  }) => {
+    const themeKey = options.theme && options.theme !== 'custom' ? options.theme : 'cvsu_emerald';
+    const themePreset = TABLE_THEME_PRESETS[themeKey];
+
+    const cols = options.cols || 3;
+    const rows = options.rows || 3;
+    const headers = options.headers || Array.from({ length: cols }, (_, i) => `Col ${i + 1}`);
+    const data =
+      options.data || Array.from({ length: rows }, () => Array.from({ length: cols }, () => ''));
+
+    const width = Math.min(Math.max(480, cols * 140), 1050);
+    const height = Math.min(Math.max(200, (rows + 1) * 44), 600);
+
+    addElement({
+      name: `Table (${cols}×${rows})`,
+      type: 'table',
+      rows,
+      cols,
+      headers,
+      data,
+      headerBgColor: themePreset.headerBgColor,
+      headerTextColor: themePreset.headerTextColor,
+      cellBgColor: themePreset.cellBgColor,
+      cellTextColor: themePreset.cellTextColor,
+      borderColor: themePreset.borderColor,
+      borderWidth: 1,
+      cellPadding: 10,
+      zebraStriping: themePreset.zebraStriping,
+      zebraColor: themePreset.zebraColor,
+      textAlign: 'left',
+      tableTheme: themeKey,
+      summaryRow: {
+        enabled: false,
+        label: 'Total',
+        operations: Array.from({ length: cols }, () => 'none'),
+      },
       x: 240,
       y: 200,
-      width: 1200,
-      height: 520,
+      width,
+      height,
       rotation: 0,
       opacity: 1,
       isLocked: false,
@@ -176,55 +424,106 @@ export const RibbonBar: React.FC = () => {
     });
   };
 
-  const handleAddTable = () => {
+  const handleAddScrollFrame = () => {
     addElement({
-      name: 'Data Table',
-      type: 'table',
-      rows: 3,
-      cols: 3,
-      headers: ['Col 1', 'Col 2', 'Col 3'],
-      data: [
-        ['Data A1', 'Data B1', 'Data C1'],
-        ['Data A2', 'Data B2', 'Data C2'],
-      ],
-      headerBgColor: '#2563eb',
-      cellBgColor: '#1e293b',
-      borderColor: '#475569',
-      x: 300,
-      y: 300,
-      width: 800,
-      height: 300,
+      name: 'Scrollable Frame',
+      type: 'frame',
+      x: 320,
+      y: 120,
+      width: 540,
+      height: 640,
       rotation: 0,
       opacity: 1,
       isLocked: false,
       isHidden: false,
       animations: [],
       interactiveHooks: [],
+      contentWidth: 540,
+      contentHeight: 1800,
+      scrollDirection: 'vertical',
+      backgroundColor: '#ffffff',
+      borderColor: '#94a3b8',
+      borderWidth: 1,
+      borderRadius: 16,
+      showScrollbars: true,
+      children: [
+        {
+          id: `el_${Date.now()}_1`,
+          name: 'Frame Header',
+          type: 'text',
+          x: 32,
+          y: 32,
+          width: 476,
+          height: 50,
+          rotation: 0,
+          opacity: 1,
+          zIndex: 1,
+          isLocked: false,
+          isHidden: false,
+          animations: [],
+          interactiveHooks: [],
+          content: 'Scrollable Content Frame',
+          fontSize: 26,
+          fontFamily: 'Inter',
+          fontWeight: 'bold',
+          fontStyle: 'normal',
+          textAlign: 'left',
+          textColor: '#0f172a',
+        },
+        {
+          id: `el_${Date.now()}_2`,
+          name: 'Intro Text',
+          type: 'text',
+          x: 32,
+          y: 90,
+          width: 476,
+          height: 120,
+          rotation: 0,
+          opacity: 1,
+          zIndex: 2,
+          isLocked: false,
+          isHidden: false,
+          animations: [],
+          interactiveHooks: [],
+          content: 'This frame enables clean vertical, horizontal, or bidirectional scrolling. Double-click this frame to open the dedicated Frame Editor where you can design unconstrained content without zoom conflicts.',
+          fontSize: 15,
+          fontFamily: 'Inter',
+          fontWeight: 'normal',
+          fontStyle: 'normal',
+          textAlign: 'left',
+          textColor: '#475569',
+        },
+        {
+          id: `el_${Date.now()}_3`,
+          name: 'Step 1 Card',
+          type: 'shape',
+          shapeType: 'rounded_rectangle',
+          x: 32,
+          y: 230,
+          width: 476,
+          height: 160,
+          rotation: 0,
+          opacity: 1,
+          zIndex: 3,
+          isLocked: false,
+          isHidden: false,
+          animations: [],
+          interactiveHooks: [],
+          fillColor: '#047857',
+          fillType: 'gradient',
+          gradient: {
+            type: 'linear',
+            angle: 135,
+            startColor: '#064e3b',
+            endColor: '#047857',
+          },
+          strokeColor: '#ffffff',
+          strokeWidth: 2,
+          strokeStyle: 'solid',
+          borderRadius: 16,
+        },
+      ],
     });
-  };
-
-  const applyTransition = (type: SlideTransitionType) => {
-    if (activeSlide) {
-      updateSlideTransition(activeSlide.id, {
-        type,
-        duration: 0.5,
-        timingFunction: 'ease-in-out',
-      });
-    }
-  };
-
-  const applyAnimation = (preset: AnimationPreset) => {
-    if (selectedElementId) {
-      addAnimation(selectedElementId, {
-        id: `anim_${Date.now()}`,
-        trigger: 'on_slide_enter',
-        preset,
-        duration: 0.6,
-        delay: 0.1,
-        easing: 'power2.inOut',
-        repeat: 0,
-      });
-    }
   };
 
   const tabs: { id: RibbonTab; label: string }[] = [
@@ -239,393 +538,1280 @@ export const RibbonBar: React.FC = () => {
   ];
 
   return (
-    <header className="bg-slate-900 border-b border-slate-800 text-slate-200 select-none flex flex-col shrink-0">
-      {/* Top Application Bar */}
-      <div className="h-10 px-4 flex items-center justify-between border-b border-slate-800 text-xs">
-        {/* Left: Brand & Title */}
-        <div className="flex items-center gap-3">
+    <header className="bg-white border-b border-slate-200 text-slate-800 select-none flex flex-col shrink-0 shadow-xs z-30">
+      {/* Subtle Academic Heritage Top Accent Line (CvSU Green & Gold) */}
+      <div className="h-[2px] w-full bg-gradient-to-r from-emerald-800 via-emerald-700 to-amber-600/80 shrink-0" />
+
+      {/* Top Application Bar & Frameless Window Titlebar */}
+      <div
+        className="h-9 px-3 flex items-center justify-between border-b border-slate-200/80 text-xs bg-slate-50/90 select-none"
+        data-tauri-drag-region
+      >
+        {/* Left: Brand Identity & Title */}
+        <div className="flex items-center gap-2.5 shrink-0" data-tauri-drag-region="false">
           <button
             onClick={() => setView('home')}
-            className="flex items-center gap-1.5 px-2 py-1 rounded hover:bg-slate-800 text-cyan-400 font-bold transition"
-            title="Go to Homepage"
+            className="flex items-center gap-2 px-1.5 py-0.5 rounded-lg hover:bg-slate-200/60 text-slate-900 font-semibold transition active:scale-95 cursor-pointer"
+            title="Go to Homepage (Recent Files & Templates)"
           >
-            <span className="w-5 h-5 rounded bg-cyan-600 text-slate-950 font-black flex items-center justify-center text-xs">
+            <span className="size-6 rounded-md bg-emerald-800 text-amber-300 font-black flex items-center justify-center text-xs shadow-xs border border-emerald-900/40">
               K
             </span>
-            <span>KinetiQ Slides</span>
+            <span className="text-slate-900 font-bold tracking-tight text-sm">KinetiQ Slides</span>
           </button>
 
-          <span className="text-slate-600">|</span>
+          <span className="text-slate-300">/</span>
 
-          {/* Editable Document Title */}
+          {/* Document Title with Clean Focus Ring */}
           <input
             type="text"
             value={document.manifest.title}
             onChange={(e) => updateManifest({ title: e.target.value })}
-            className="bg-transparent hover:bg-slate-800 focus:bg-slate-800 text-slate-200 px-2 py-0.5 rounded font-medium border border-transparent focus:border-cyan-500 w-80 text-xs transition"
+            className="bg-transparent hover:bg-slate-200/50 focus:bg-white text-slate-900 px-2 py-0.5 rounded-md font-medium border border-transparent focus:border-emerald-600 focus-visible:ring-1 focus-visible:ring-emerald-600/30 w-64 text-xs transition truncate"
             placeholder="Presentation Title"
           />
-
-          <span className="text-slate-500 text-[11px] bg-slate-800 px-2 py-0.5 rounded-full">
-            CvSU-LSHS Edition
-          </span>
         </div>
 
-        {/* Quick Access Toolbar */}
-        <div className="flex items-center gap-1">
+        {/* Center: Draggable Spacer */}
+        <div className="flex-1 h-full min-w-4" data-tauri-drag-region />
+
+        {/* Media Loading / Hydration Status Indicator */}
+        {mediaLoadProgress && (
+          <div className="flex items-center gap-2 bg-emerald-50 text-emerald-800 border border-emerald-300 px-3 py-0.5 rounded-full text-[11px] font-mono animate-pulse shadow-xs mr-2">
+            <span className="size-2 rounded-full bg-emerald-600 animate-ping" />
+            <span>Hydrating media ({mediaLoadProgress.loaded}/{mediaLoadProgress.total})...</span>
+          </div>
+        )}
+
+        {/* Right: Quick Access, Present CTA & Windows 10 Controls */}
+        <div className="flex items-center gap-1.5 h-full shrink-0" data-tauri-drag-region="false">
           <button
             onClick={() => setView('backstage')}
-            className="p-1.5 rounded hover:bg-slate-800 text-slate-300 hover:text-cyan-400 transition"
-            title="Save / Backstage"
+            className="size-7 rounded-lg flex items-center justify-center hover:bg-slate-200/70 text-slate-600 hover:text-slate-900 transition cursor-pointer"
+            title="Save / Backstage (Ctrl+S)"
           >
-            <Save size={15} />
+            <Save className="size-3.5" />
           </button>
           <button
             onClick={undo}
             disabled={history.past.length === 0}
-            className={`p-1.5 rounded transition ${
+            className={cn(
+              'size-7 rounded-lg flex items-center justify-center transition cursor-pointer',
               history.past.length > 0
-                ? 'hover:bg-slate-800 text-slate-300'
-                : 'text-slate-600 cursor-not-allowed'
-            }`}
+                ? 'hover:bg-slate-200/70 text-slate-600 hover:text-slate-900'
+                : 'text-slate-300 cursor-not-allowed opacity-40'
+            )}
             title="Undo (Ctrl+Z)"
           >
-            <RotateCcw size={15} />
+            <RotateCcw className="size-3.5" />
           </button>
           <button
             onClick={redo}
             disabled={history.future.length === 0}
-            className={`p-1.5 rounded transition ${
+            className={cn(
+              'size-7 rounded-lg flex items-center justify-center transition cursor-pointer',
               history.future.length > 0
-                ? 'hover:bg-slate-800 text-slate-300'
-                : 'text-slate-600 cursor-not-allowed'
-            }`}
+                ? 'hover:bg-slate-200/70 text-slate-600 hover:text-slate-900'
+                : 'text-slate-300 cursor-not-allowed opacity-40'
+            )}
             title="Redo (Ctrl+Y)"
           >
-            <RotateCw size={15} />
+            <RotateCw className="size-3.5" />
           </button>
 
-          <span className="text-slate-700 mx-1">|</span>
+          <span className="h-4 w-px bg-slate-200 mx-1" />
 
-          {/* Quick Present Button */}
+          {/* Academic Emerald CTA Present Button */}
           <button
             onClick={() => startPresentation('fullscreen')}
-            className="flex items-center gap-1.5 bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-semibold px-3 py-1 rounded text-xs transition shadow-sm"
+            className="inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1 bg-emerald-800 text-white font-semibold hover:bg-emerald-700 active:bg-emerald-900 transition text-xs cursor-pointer shadow-xs border border-emerald-900/60 mr-2"
           >
-            <Play size={13} fill="currentColor" />
+            <Play className="size-3" fill="currentColor" />
             <span>Present</span>
           </button>
+
+          {/* Windows 10 Frameless Controls */}
+          <WindowControls />
         </div>
       </div>
 
-      {/* Ribbon Navigation Tabs */}
-      <nav className="flex items-center gap-1 px-3 bg-slate-950 border-b border-slate-800/80 text-xs font-medium">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setRibbonTab(tab.id)}
-            className={`px-3 py-1.5 rounded-t transition-colors ${
-              activeRibbonTab === tab.id
-                ? 'bg-slate-900 text-cyan-400 border-b-2 border-cyan-400 font-semibold'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/50'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Ribbon Navigation Tabs Bar */}
+      <nav className="h-9 flex items-center justify-between px-4 bg-slate-50/70 border-b border-slate-200 text-xs">
+        <div className="flex items-center gap-1">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => {
+                setRibbonTab(tab.id);
+                if (isRibbonCollapsed) setIsRibbonCollapsed(false);
+              }}
+              className={cn(
+                'px-3.5 py-1.5 mx-2 transition text-xs font-medium rounded-t-md border-b-2 cursor-pointer',
+                activeRibbonTab === tab.id
+                  ? 'bg-white text-emerald-950 border-emerald-700 font-semibold shadow-2xs'
+                  : 'text-slate-600 hover:text-emerald-900 hover:bg-emerald-50/40 border-transparent'
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Ribbon Collapse / Expand Toggle Button */}
+        <button
+          onClick={() => setIsRibbonCollapsed((prev) => !prev)}
+          className="size-7 rounded-md hover:bg-slate-200 text-slate-600 flex items-center justify-center transition cursor-pointer"
+          title={isRibbonCollapsed ? 'Expand Ribbon (Ctrl+F1)' : 'Collapse Ribbon (Ctrl+F1)'}
+        >
+          {isRibbonCollapsed ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
+        </button>
       </nav>
 
-      {/* Ribbon Command Strip */}
-      <div className="h-20 px-4 bg-slate-900/95 flex items-center gap-4 text-xs overflow-x-auto">
-        {/* TAB: HOME */}
-        {activeRibbonTab === 'home' && (
-          <>
-            {/* Slide Actions */}
-            <div className="flex items-center gap-2 border-r border-slate-800 pr-4">
-              <button
-                onClick={() => addSlide()}
-                className="flex flex-col items-center justify-center p-1.5 rounded hover:bg-slate-800 hover:text-cyan-400 transition"
-              >
-                <Plus size={18} className="text-cyan-400" />
-                <span className="text-[11px] mt-1">New Slide</span>
-              </button>
-              <button
-                onClick={() => activeSlideId && duplicateSlide(activeSlideId)}
-                className="flex flex-col items-center justify-center p-1.5 rounded hover:bg-slate-800 transition"
-              >
-                <Copy size={18} />
-                <span className="text-[11px] mt-1">Duplicate</span>
-              </button>
-              <button
-                onClick={() => activeSlideId && deleteSlide(activeSlideId)}
-                className="flex flex-col items-center justify-center p-1.5 rounded hover:bg-red-950/40 text-red-400 transition"
-              >
-                <Trash2 size={18} />
-                <span className="text-[11px] mt-1">Delete</span>
-              </button>
-            </div>
-
-            {/* Quick Insert Items */}
-            <div className="flex items-center gap-2 border-r border-slate-800 pr-4">
-              <button
-                onClick={handleAddText}
-                className="flex flex-col items-center justify-center p-1.5 rounded hover:bg-slate-800 hover:text-cyan-400 transition"
-              >
-                <Type size={18} />
-                <span className="text-[11px] mt-1">Text Box</span>
-              </button>
-              <button
-                onClick={() => handleAddShape('rectangle')}
-                className="flex flex-col items-center justify-center p-1.5 rounded hover:bg-slate-800 hover:text-cyan-400 transition"
-              >
-                <Square size={18} />
-                <span className="text-[11px] mt-1">Rectangle</span>
-              </button>
-              <button
-                onClick={() => handleAddShape('circle')}
-                className="flex flex-col items-center justify-center p-1.5 rounded hover:bg-slate-800 hover:text-cyan-400 transition"
-              >
-                <Circle size={18} />
-                <span className="text-[11px] mt-1">Circle</span>
-              </button>
-            </div>
-
-            {/* Presentation shortcuts */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => startPresentation('fullscreen')}
-                className="flex flex-col items-center justify-center p-1.5 rounded hover:bg-slate-800 text-cyan-400 transition"
-              >
-                <Monitor size={18} />
-                <span className="text-[11px] mt-1">Fullscreen</span>
-              </button>
-              <button
-                onClick={() => startPresentation('presenter')}
-                className="flex flex-col items-center justify-center p-1.5 rounded hover:bg-slate-800 text-purple-400 transition"
-              >
-                <Tv size={18} />
-                <span className="text-[11px] mt-1">Presenter View</span>
-              </button>
-            </div>
-          </>
-        )}
-
-        {/* TAB: FILES */}
-        {activeRibbonTab === 'files' && (
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setView('home')}
-              className="flex items-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 rounded transition"
-            >
-              <Home size={16} />
-              <span>Homepage & Templates</span>
-            </button>
-            <button
-              onClick={() => setView('backstage')}
-              className="flex items-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 rounded transition"
-            >
-              <Save size={16} />
-              <span>Save & Export (.kqs / PDF / PPTX)</span>
-            </button>
-          </div>
-        )}
-
-        {/* TAB: INSERT */}
-        {activeRibbonTab === 'insert' && (
-          <>
-            <div className="flex items-center gap-2 border-r border-slate-800 pr-4">
-              <button
-                onClick={handleAddText}
-                className="flex flex-col items-center p-1.5 rounded hover:bg-slate-800 transition"
-              >
-                <Type size={18} />
-                <span className="text-[11px] mt-1">Text</span>
-              </button>
-              <button
-                onClick={() => handleAddShape('rectangle')}
-                className="flex flex-col items-center p-1.5 rounded hover:bg-slate-800 transition"
-              >
-                <Square size={18} />
-                <span className="text-[11px] mt-1">Rectangle</span>
-              </button>
-              <button
-                onClick={() => handleAddShape('circle')}
-                className="flex flex-col items-center p-1.5 rounded hover:bg-slate-800 transition"
-              >
-                <Circle size={18} />
-                <span className="text-[11px] mt-1">Circle</span>
-              </button>
-              <button
-                onClick={() => handleAddShape('triangle')}
-                className="flex flex-col items-center p-1.5 rounded hover:bg-slate-800 transition"
-              >
-                <Triangle size={18} />
-                <span className="text-[11px] mt-1">Triangle</span>
-              </button>
-              <button
-                onClick={handleAddTable}
-                className="flex flex-col items-center p-1.5 rounded hover:bg-slate-800 transition"
-              >
-                <TableIcon size={18} />
-                <span className="text-[11px] mt-1">Table</span>
-              </button>
-            </div>
-
-            {/* Interactive Elements (Core Feature) */}
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase font-bold text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded">
-                Interactive Components
-              </span>
-              <button
-                onClick={handleAddInteractiveInput}
-                className="flex flex-col items-center p-1.5 rounded hover:bg-slate-800 text-cyan-300 transition"
-              >
-                <CheckSquare size={18} />
-                <span className="text-[11px] mt-1">Regex Input</span>
-              </button>
-              <button
-                onClick={handleAddInteractiveButton}
-                className="flex flex-col items-center p-1.5 rounded hover:bg-slate-800 text-amber-300 transition"
-              >
-                <MousePointer size={18} />
-                <span className="text-[11px] mt-1">Action Button</span>
-              </button>
-              <button
-                onClick={handleAddQuiz}
-                className="flex flex-col items-center p-1.5 rounded hover:bg-slate-800 text-green-300 transition"
-              >
-                <HelpCircle size={18} />
-                <span className="text-[11px] mt-1">Quiz Card</span>
-              </button>
-            </div>
-          </>
-        )}
-
-        {/* TAB: TRANSITIONS */}
-        {activeRibbonTab === 'transitions' && (
-          <div className="flex items-center gap-2">
-            <span className="text-slate-400 text-xs mr-2">Slide Transition:</span>
-            {(
-              [
-                'none',
-                'fade',
-                'slide_left',
-                'slide_right',
-                'slide_up',
-                'zoom',
-                'flip',
-              ] as SlideTransitionType[]
-            ).map((type) => (
-              <button
-                key={type}
-                onClick={() => applyTransition(type)}
-                className={`px-3 py-1.5 rounded text-xs uppercase font-medium transition ${
-                  activeSlide?.transition.type === type
-                    ? 'bg-cyan-600 text-slate-950 font-bold'
-                    : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
-                }`}
-              >
-                {type.replace('_', ' ')}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* TAB: ANIMATIONS */}
-        {activeRibbonTab === 'animations' && (
-          <div className="flex items-center gap-2">
-            {selectedElementId ? (
-              <>
-                <span className="text-slate-400 text-xs mr-2">Add Preset:</span>
-                {(
-                  [
-                    'fade_in',
-                    'slide_in_left',
-                    'slide_in_up',
-                    'zoom_in',
-                    'bounce',
-                    'pulse',
-                    'spin',
-                  ] as AnimationPreset[]
-                ).map((preset) => (
+      {/* Ribbon Command Strip with Grouped Pods (Collapsible) */}
+      {!isRibbonCollapsed && (
+        <div className="-x-auto border-b border-slate-100">
+          {/* =========================================================================
+              TAB: HOME (Primary Presentation Authoring Tools)
+             ========================================================================= */}
+          {activeRibbonTab === 'home' && (
+            <div className="flex items-center gap-3 h-full py-1.5 mx-2">
+              {/* POD 1: SLIDES */}
+              <div className="flex flex-col items-center justify-between h-full px-1">
+                <div className="flex items-center gap-1">
+                  {/* Large New Slide */}
                   <button
-                    key={preset}
-                    onClick={() => applyAnimation(preset)}
-                    className="px-3 py-1.5 bg-slate-800 hover:bg-cyan-900/60 hover:text-cyan-300 rounded text-xs capitalize transition"
+                    onClick={() => addSlide()}
+                    className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-cyan-700 transition cursor-pointer min-w-16 h-18"
+                    title="Add Blank Slide (Ctrl+M)"
                   >
-                    {preset.replace('_', ' ')}
+                    <Plus className="size-6 text-cyan-600" />
+                    <span className="text-xs mt-1 font-medium">New Slide</span>
                   </button>
-                ))}
-              </>
-            ) : (
-              <span className="text-slate-500 italic text-xs">
-                Select an element on the canvas to configure animations.
-              </span>
-            )}
-          </div>
-        )}
 
-        {/* TAB: FUNCTIONS */}
-        {activeRibbonTab === 'functions' && (
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 bg-slate-800/80 px-3 py-2 rounded">
-              <Sparkles size={16} className="text-amber-400" />
-              <div>
-                <p className="font-semibold text-slate-200">STEM Variables & Formula Hooks</p>
-                <p className="text-[11px] text-slate-400">
-                  Bind student input to state variables and trigger responsive actions.
-                </p>
+                  {/* Compact Duplicate & Delete */}
+                  <div className="flex flex-col gap-1">
+                    <button
+                      onClick={() => activeSlideId && duplicateSlide(activeSlideId)}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-slate-100 text-slate-700 text-[11px] transition cursor-pointer"
+                      title="Duplicate Slide"
+                    >
+                      <Copy className="size-3.5 text-slate-500" />
+                      <span>Duplicate</span>
+                    </button>
+                    <button
+                      onClick={() => activeSlideId && deleteSlide(activeSlideId)}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-rose-50 text-slate-700 hover:text-rose-600 text-[11px] transition cursor-pointer"
+                      title="Delete Slide"
+                    >
+                      <Trash2 className="size-3.5 text-slate-400 hover:text-rose-600" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+                <span className="text-[9px] text-slate-400 uppercase tracking-widest font-mono">Slides</span>
+              </div>
+
+              <div className="h-20 w-px bg-slate-200" />
+
+              {/* POD 2: FONT & TYPOGRAPHY */}
+              <div className="flex flex-col items-center justify-between h-full px-1">
+                <div className="flex flex-col gap-1.5">
+                  {/* Row 1: Font Family & Size */}
+                  <div className="flex items-center gap-1.5">
+                    {/* Font Family Select */}
+                    <select
+                      value={selectedElement?.type === 'text' ? (selectedElement as TextElement).fontFamily : 'Inter, sans-serif'}
+                      onChange={(e) => {
+                        if (selectedElementId) {
+                          updateElement(selectedElementId, { fontFamily: e.target.value });
+                        }
+                      }}
+                      className="h-7 w-36 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md px-2 text-xs text-slate-800 focus:outline-none focus:border-cyan-500 cursor-pointer"
+                      title="Font Family (System & Presets)"
+                    >
+                      {availableFonts.map((font) => (
+                        <option key={font} value={font} style={{ fontFamily: font }}>
+                          {font}
+                        </option>
+                      ))}
+                    </select>
+
+                    {/* Font Size Input */}
+                    <input
+                      type="number"
+                      min={10}
+                      max={120}
+                      value={selectedElement?.type === 'text' ? (selectedElement as TextElement).fontSize : 32}
+                      onChange={(e) => {
+                        if (selectedElementId) {
+                          updateElement(selectedElementId, { fontSize: Number(e.target.value) });
+                        }
+                      }}
+                      className="h-7 w-14 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md px-1.5 text-xs text-slate-800 text-center font-mono focus:outline-none focus:border-cyan-500"
+                      title="Font Size (px)"
+                    />
+
+                    {/* Increase & Decrease Font Size */}
+                    <button
+                      onClick={() => {
+                        if (selectedElement?.type === 'text') {
+                          const current = (selectedElement as TextElement).fontSize || 32;
+                          updateElement(selectedElementId, { fontSize: current + 2 });
+                        }
+                      }}
+                      className="h-7 px-1.5 rounded-md hover:bg-slate-100 text-slate-700 font-bold text-xs transition cursor-pointer"
+                      title="Increase Font Size"
+                    >
+                      A<sup>+</sup>
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (selectedElement?.type === 'text') {
+                          const current = (selectedElement as TextElement).fontSize || 32;
+                          updateElement(selectedElementId, { fontSize: Math.max(10, current - 2) });
+                        }
+                      }}
+                      className="h-7 px-1.5 rounded-md hover:bg-slate-100 text-slate-700 font-bold text-xs transition cursor-pointer"
+                      title="Decrease Font Size"
+                    >
+                      A<sup>−</sup>
+                    </button>
+                  </div>
+
+                  {/* Row 2: Styles, Underline, Strikethrough, Text Color */}
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => {
+                        if (selectedElement?.type === 'text') {
+                          const isBold = (selectedElement as TextElement).fontWeight === 'bold';
+                          updateElement(selectedElementId, { fontWeight: isBold ? 'normal' : 'bold' });
+                        }
+                      }}
+                      className={cn(
+                        'size-7 rounded-md flex items-center justify-center transition cursor-pointer',
+                        selectedElement?.type === 'text' && (selectedElement as TextElement).fontWeight === 'bold'
+                          ? 'bg-cyan-100 text-cyan-800 font-bold'
+                          : 'hover:bg-slate-100 text-slate-700'
+                      )}
+                      title="Bold (Ctrl+B)"
+                    >
+                      <Bold className="size-3.5" />
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        if (selectedElement?.type === 'text') {
+                          const isItalic = (selectedElement as TextElement).fontStyle === 'italic';
+                          updateElement(selectedElementId, { fontStyle: isItalic ? 'normal' : 'italic' });
+                        }
+                      }}
+                      className={cn(
+                        'size-7 rounded-md flex items-center justify-center transition cursor-pointer',
+                        selectedElement?.type === 'text' && (selectedElement as TextElement).fontStyle === 'italic'
+                          ? 'bg-cyan-100 text-cyan-800 font-bold'
+                          : 'hover:bg-slate-100 text-slate-700'
+                      )}
+                      title="Italic (Ctrl+I)"
+                    >
+                      <Italic className="size-3.5" />
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        if (selectedElement?.type === 'text') {
+                          const isUnder = (selectedElement as TextElement).underline;
+                          updateElement(selectedElementId, { underline: !isUnder });
+                        }
+                      }}
+                      className={cn(
+                        'size-7 rounded-md flex items-center justify-center transition cursor-pointer',
+                        selectedElement?.type === 'text' && (selectedElement as TextElement).underline
+                          ? 'bg-cyan-100 text-cyan-800 font-bold'
+                          : 'hover:bg-slate-100 text-slate-700'
+                      )}
+                      title="Underline (Ctrl+U)"
+                    >
+                      <Underline className="size-3.5" />
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        if (selectedElement?.type === 'text') {
+                          const isStrike = (selectedElement as TextElement).strikethrough;
+                          updateElement(selectedElementId, { strikethrough: !isStrike });
+                        }
+                      }}
+                      className={cn(
+                        'size-7 rounded-md flex items-center justify-center transition cursor-pointer',
+                        selectedElement?.type === 'text' && (selectedElement as TextElement).strikethrough
+                          ? 'bg-cyan-100 text-cyan-800 font-bold'
+                          : 'hover:bg-slate-100 text-slate-700'
+                      )}
+                      title="Strikethrough"
+                    >
+                      <Strikethrough className="size-3.5" />
+                    </button>
+
+                    <span className="h-4 w-px bg-slate-200 mx-1" />
+
+                    {/* Text Color Picker */}
+                    <label
+                      className="size-7 rounded-md hover:bg-slate-100 flex items-center justify-center relative cursor-pointer"
+                      title="Text Color"
+                    >
+                      <span className="font-bold text-xs text-slate-800">A</span>
+                      <span
+                        className="absolute bottom-1 w-4 h-1 rounded-full border border-black/10"
+                        style={{
+                          backgroundColor:
+                            selectedElement?.type === 'text' ? (selectedElement as TextElement).textColor : '#0f172a',
+                        }}
+                      />
+                      <input
+                        type="color"
+                        value={selectedElement?.type === 'text' ? (selectedElement as TextElement).textColor : '#0f172a'}
+                        onChange={(e) => {
+                          if (selectedElementId) {
+                            updateElement(selectedElementId, { textColor: e.target.value });
+                          }
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+
+                    {/* Text Box / Shape Background Fill */}
+                    <label
+                      className="size-7 rounded-md hover:bg-slate-100 flex items-center justify-center relative cursor-pointer"
+                      title="Text Box Background Highlight"
+                    >
+                      <Palette className="size-3.5 text-slate-600" />
+                      <input
+                        type="color"
+                        value={selectedElement?.type === 'text' ? (selectedElement as TextElement).backgroundColor || '#ffffff' : '#ffffff'}
+                        onChange={(e) => {
+                          if (selectedElementId) {
+                            updateElement(selectedElementId, { backgroundColor: e.target.value });
+                          }
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                </div>
+                <span className="text-[9px] text-slate-400 uppercase tracking-widest font-mono">Font</span>
+              </div>
+
+              <div className="h-20 w-px bg-slate-200" />
+
+              {/* POD 3: PARAGRAPH & ALIGNMENTS */}
+              <div className="flex flex-col items-center justify-between h-full px-1">
+                <div className="flex flex-col gap-1.5">
+                  {/* Horizontal Alignment */}
+                  <div className="flex items-center gap-1 bg-slate-50 p-0.5 rounded-lg border border-slate-200/80">
+                    <button
+                      onClick={() => selectedElementId && updateElement(selectedElementId, { textAlign: 'left' })}
+                      className={cn(
+                        'size-6.5 rounded flex items-center justify-center transition cursor-pointer',
+                        selectedElement?.type === 'text' && (selectedElement as TextElement).textAlign === 'left'
+                          ? 'bg-white text-cyan-700 shadow-2xs font-bold'
+                          : 'text-slate-600 hover:bg-slate-200/60'
+                      )}
+                      title="Align Left"
+                    >
+                      <AlignLeft className="size-3.5" />
+                    </button>
+                    <button
+                      onClick={() => selectedElementId && updateElement(selectedElementId, { textAlign: 'center' })}
+                      className={cn(
+                        'size-6.5 rounded flex items-center justify-center transition cursor-pointer',
+                        selectedElement?.type === 'text' && (selectedElement as TextElement).textAlign === 'center'
+                          ? 'bg-white text-cyan-700 shadow-2xs font-bold'
+                          : 'text-slate-600 hover:bg-slate-200/60'
+                      )}
+                      title="Align Center"
+                    >
+                      <AlignCenter className="size-3.5" />
+                    </button>
+                    <button
+                      onClick={() => selectedElementId && updateElement(selectedElementId, { textAlign: 'right' })}
+                      className={cn(
+                        'size-6.5 rounded flex items-center justify-center transition cursor-pointer',
+                        selectedElement?.type === 'text' && (selectedElement as TextElement).textAlign === 'right'
+                          ? 'bg-white text-cyan-700 shadow-2xs font-bold'
+                          : 'text-slate-600 hover:bg-slate-200/60'
+                      )}
+                      title="Align Right"
+                    >
+                      <AlignRight className="size-3.5" />
+                    </button>
+                    <button
+                      onClick={() => selectedElementId && updateElement(selectedElementId, { textAlign: 'justify' })}
+                      className={cn(
+                        'size-6.5 rounded flex items-center justify-center transition cursor-pointer',
+                        selectedElement?.type === 'text' && (selectedElement as TextElement).textAlign === 'justify'
+                          ? 'bg-white text-cyan-700 shadow-2xs font-bold'
+                          : 'text-slate-600 hover:bg-slate-200/60'
+                      )}
+                      title="Justify"
+                    >
+                      <AlignJustify className="size-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Vertical Alignment */}
+                  <div className="flex items-center gap-1 bg-slate-50 p-0.5 rounded-lg border border-slate-200/80">
+                    <button
+                      onClick={() => selectedElementId && updateElement(selectedElementId, { verticalAlign: 'top' })}
+                      className={cn(
+                        'size-6.5 rounded flex items-center justify-center transition cursor-pointer',
+                        selectedElement?.type === 'text' && (selectedElement as TextElement).verticalAlign === 'top'
+                          ? 'bg-white text-cyan-700 shadow-2xs font-bold'
+                          : 'text-slate-600 hover:bg-slate-200/60'
+                      )}
+                      title="Vertical Align Top"
+                    >
+                      <ArrowUpToLine className="size-3.5" />
+                    </button>
+                    <button
+                      onClick={() => selectedElementId && updateElement(selectedElementId, { verticalAlign: 'middle' })}
+                      className={cn(
+                        'size-6.5 rounded flex items-center justify-center transition cursor-pointer',
+                        selectedElement?.type === 'text' && (selectedElement as TextElement).verticalAlign === 'middle'
+                          ? 'bg-white text-cyan-700 shadow-2xs font-bold'
+                          : 'text-slate-600 hover:bg-slate-200/60'
+                      )}
+                      title="Vertical Align Middle"
+                    >
+                      <span className="text-[10px] font-bold">Mid</span>
+                    </button>
+                    <button
+                      onClick={() => selectedElementId && updateElement(selectedElementId, { verticalAlign: 'bottom' })}
+                      className={cn(
+                        'size-6.5 rounded flex items-center justify-center transition cursor-pointer',
+                        selectedElement?.type === 'text' && (selectedElement as TextElement).verticalAlign === 'bottom'
+                          ? 'bg-white text-cyan-700 shadow-2xs font-bold'
+                          : 'text-slate-600 hover:bg-slate-200/60'
+                      )}
+                      title="Vertical Align Bottom"
+                    >
+                      <ArrowDownToLine className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <span className="text-[9px] text-slate-400 uppercase tracking-widest font-mono">Paragraph</span>
+              </div>
+
+              <div className="h-20 w-px bg-slate-200" />
+
+              {/* POD 4: SHAPES & DRAWING (CATEGORIZED DROPDOWN) */}
+              <div className="flex flex-col items-center justify-between h-full px-1">
+                <div className="flex items-center gap-1.5">
+                  <ShapesDropdownMenu onSelectShape={handleSelectShape} />
+
+                  {/* Quick Text Box Button */}
+                  <button
+                    onClick={handleAddText}
+                    className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-cyan-700 transition cursor-pointer min-w-16 h-18"
+                    title="Insert Editable Text Box"
+                  >
+                    <Type className="size-6 text-cyan-600" />
+                    <span className="text-xs mt-1 font-medium">Text Box</span>
+                  </button>
+                </div>
+                <span className="text-[9px] text-slate-400 uppercase tracking-widest font-mono">Drawing</span>
+              </div>
+
+              <div className="h-20 w-px bg-slate-200" />
+
+              {/* POD 5: DYNAMIC FONTAWESOME ICONS */}
+              <div className="flex flex-col items-center justify-between h-full px-1">
+                <button
+                  onClick={() => setIsIconPickerOpen(true)}
+                  className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-cyan-700 transition cursor-pointer min-w-16 h-18"
+                  title="Insert Scalable FontAwesome Vector Icon"
+                >
+                  <i className="fa-regular fa-star text-2xl text-cyan-600" />
+                  <span className="text-xs mt-1 font-medium">Icons</span>
+                </button>
+                <span className="text-[9px] text-slate-400 uppercase tracking-widest font-mono">Icons</span>
+              </div>
+
+              <div className="h-20 w-px bg-slate-200" />
+
+              {/* POD 6: ARRANGE & LAYERING */}
+              <div className="flex flex-col items-center justify-between h-full px-1">
+                <div className="flex flex-col gap-1 w-28">
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => selectedElementId && bringElementForward(selectedElementId)}
+                      disabled={!selectedElementId}
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-1 rounded bg-slate-50 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed border border-slate-200 text-[10px] text-slate-700 font-medium transition cursor-pointer"
+                      title="Bring Forward"
+                    >
+                      <ArrowUp className="size-3 text-cyan-600" />
+                      <span>Forward</span>
+                    </button>
+                    <button
+                      onClick={() => selectedElementId && bringElementToFront(selectedElementId)}
+                      disabled={!selectedElementId}
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-1 rounded bg-slate-50 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed border border-slate-200 text-[10px] text-slate-700 font-medium transition cursor-pointer"
+                      title="Bring to Top Layer"
+                    >
+                      <Layers className="size-3 text-cyan-600" />
+                      <span>Front</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => selectedElementId && sendElementBackward(selectedElementId)}
+                      disabled={!selectedElementId}
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-1 rounded bg-slate-50 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed border border-slate-200 text-[10px] text-slate-700 font-medium transition cursor-pointer"
+                      title="Send Backward"
+                    >
+                      <ArrowDown className="size-3 text-slate-500" />
+                      <span>Back</span>
+                    </button>
+                    <button
+                      onClick={() => selectedElementId && sendElementToBack(selectedElementId)}
+                      disabled={!selectedElementId}
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-1 rounded bg-slate-50 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed border border-slate-200 text-[10px] text-slate-700 font-medium transition cursor-pointer"
+                      title="Send to Bottom Layer"
+                    >
+                      <Layers className="size-3 text-slate-500" />
+                      <span>Bottom</span>
+                    </button>
+                  </div>
+                </div>
+                <span className="text-[9px] text-slate-400 uppercase tracking-widest font-mono">Arrange</span>
+              </div>
+
+              <div className="h-20 w-px bg-slate-200" />
+
+              {/* POD 7: DYNAMIC PROPERTIES & TRANSFORM (Contextual) */}
+              <div className="flex flex-col items-center justify-between h-full px-2 bg-slate-50/70 rounded-xl border border-slate-200/80 py-1">
+                {selectedElement ? (
+                  // Context A: Element Transform Properties
+                  <div className="flex items-center gap-2.5 text-xs">
+                    {/* Position: X & Y */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-slate-400 font-mono w-3">X:</span>
+                        <input
+                          type="number"
+                          value={selectedElement.x}
+                          onChange={(e) => updateElement(selectedElement.id, { x: Number(e.target.value) })}
+                          className="h-6 w-14 bg-white border border-slate-200 rounded px-1 text-center font-mono text-[11px]"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-slate-400 font-mono w-3">Y:</span>
+                        <input
+                          type="number"
+                          value={selectedElement.y}
+                          onChange={(e) => updateElement(selectedElement.id, { y: Number(e.target.value) })}
+                          className="h-6 w-14 bg-white border border-slate-200 rounded px-1 text-center font-mono text-[11px]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Dimensions: W & H */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-slate-400 font-mono w-3">W:</span>
+                        <input
+                          type="number"
+                          value={selectedElement.width}
+                          onChange={(e) => updateElement(selectedElement.id, { width: Math.max(20, Number(e.target.value)) })}
+                          className="h-6 w-14 bg-white border border-slate-200 rounded px-1 text-center font-mono text-[11px]"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-slate-400 font-mono w-3">H:</span>
+                        <input
+                          type="number"
+                          value={selectedElement.height}
+                          onChange={(e) => updateElement(selectedElement.id, { height: Math.max(20, Number(e.target.value)) })}
+                          className="h-6 w-14 bg-white border border-slate-200 rounded px-1 text-center font-mono text-[11px]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Rotation: Angle & Color */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-slate-400 font-mono w-4">∠°:</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={360}
+                          value={selectedElement.rotation}
+                          onChange={(e) => updateElement(selectedElement.id, { rotation: Number(e.target.value) % 360 })}
+                          className="h-6 w-12 bg-white border border-slate-200 rounded px-1 text-center font-mono text-[11px]"
+                        />
+                      </div>
+
+                      {/* Color picker for Shape / Icon / Text */}
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-slate-400 font-mono w-4">Clr:</span>
+                        <label className="h-6 w-12 bg-white border border-slate-200 rounded flex items-center justify-center cursor-pointer p-0.5">
+                          <span
+                            className="w-full h-full rounded-xs border border-black/10"
+                            style={{
+                              backgroundColor:
+                                (selectedElement as ShapeElement).fillColor ||
+                                (selectedElement as TextElement).textColor ||
+                                '#0284c7',
+                            }}
+                          />
+                          <input
+                            type="color"
+                            value={
+                              (selectedElement as ShapeElement).fillColor ||
+                              (selectedElement as TextElement).textColor ||
+                              '#0284c7'
+                            }
+                            onChange={(e) => {
+                              if (selectedElement.type === 'shape') {
+                                updateElement(selectedElement.id, { fillColor: e.target.value });
+                              } else if (selectedElement.type === 'text') {
+                                updateElement(selectedElement.id, { textColor: e.target.value });
+                              } else if (selectedElement.type === 'icon') {
+                                updateElement(selectedElement.id, { color: e.target.value });
+                              }
+                            }}
+                            className="sr-only"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  // Context B: Slide Default Properties (Nothing selected)
+                  <div className="flex items-center gap-3 text-xs h-full py-1">
+                    {/* Slide Background Color & Quick Swatches */}
+                    <div className="flex flex-col items-center">
+                      <div className="flex items-center gap-1.5">
+                        <label
+                          className="size-7.5 rounded-lg bg-white border border-slate-200 flex items-center justify-center cursor-pointer shadow-2xs hover:scale-105 transition"
+                          title="Custom Color Picker"
+                        >
+                          <span
+                            className="size-4.5 rounded-md border border-slate-300"
+                            style={{ backgroundColor: activeSlide?.backgroundColor || '#ffffff' }}
+                          />
+                          <input
+                            type="color"
+                            value={activeSlide?.backgroundColor || '#ffffff'}
+                            onChange={(e) => handleSlideBackgroundChange(e.target.value)}
+                            className="sr-only"
+                          />
+                        </label>
+
+                        {/* Fast 1-Click Academic Palette Swatches (Zero lag) */}
+                        <div className="grid grid-cols-3 gap-1">
+                          {[
+                            { color: '#ffffff', label: 'White' },
+                            { color: '#f8fafc', label: 'Slate 50' },
+                            { color: '#f1f5f9', label: 'Slate 100' },
+                            { color: '#fffbeb', label: 'Warm Cream' },
+                            { color: '#f0f9ff', label: 'Cool Sky' },
+                            { color: '#0f172a', label: 'Dark Slate' },
+                          ].map((swatch) => (
+                            <button
+                              key={swatch.color}
+                              onClick={() => handleSlideBackgroundChange(swatch.color)}
+                              className="size-3.5 rounded-full border border-slate-300 hover:scale-125 transition cursor-pointer"
+                              style={{ backgroundColor: swatch.color }}
+                              title={`Preset: ${swatch.label}`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <span className="text-[10px] mt-1 text-slate-600 font-medium">BG Color</span>
+                    </div>
+
+                    {/* Slide Transition Selector */}
+                    <div className="flex flex-col items-start gap-1">
+                      <select
+                        value={activeSlide?.transition.type || 'none'}
+                        onChange={(e) =>
+                          activeSlideId &&
+                          updateSlideTransition(activeSlideId, {
+                            type: e.target.value as SlideTransitionType,
+                            duration: 0.5,
+                            timingFunction: 'ease',
+                          })
+                        }
+                        className="h-7 w-28 bg-white border border-slate-200 rounded-md px-2 text-[11px] text-slate-800 focus:outline-none focus:border-cyan-500 cursor-pointer"
+                        title="Slide Transition Effect"
+                      >
+                        <option value="none">Transition: None</option>
+                        <option value="fade">Fade</option>
+                        <option value="slide_left">Slide Left</option>
+                        <option value="slide_right">Slide Right</option>
+                        <option value="slide_up">Slide Up</option>
+                        <option value="zoom">Zoom</option>
+                        <option value="flip">Flip</option>
+                      </select>
+                      <span className="text-[10px] text-slate-400 font-mono">Aspect: 16:9 (1080p)</span>
+                    </div>
+                  </div>
+                )}
+                <span className="text-[9px] text-slate-400 uppercase tracking-widest font-mono">
+                  {selectedElement ? 'Element Format' : 'Slide Properties'}
+                </span>
               </div>
             </div>
-            <button
-              onClick={() => alert('Dynamic STEM Variables: \n• student_score\n• ans_var\n\nVariables update in real-time as students submit responses during presentations.')}
-              className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-400 rounded text-xs font-medium"
-            >
-              View Variables Matrix
-            </button>
-          </div>
-        )}
+          )}
 
-        {/* TAB: PRESENTATION */}
-        {activeRibbonTab === 'presentation' && (
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => startPresentation('fullscreen', 0)}
-              className="flex items-center gap-2 px-3 py-2 bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-semibold rounded text-xs transition"
-            >
-              <Play size={15} fill="currentColor" />
-              <span>From Beginning</span>
-            </button>
-            <button
-              onClick={() => startPresentation('fullscreen')}
-              className="flex items-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-xs transition"
-            >
-              <Monitor size={15} />
-              <span>From Current Slide</span>
-            </button>
-            <button
-              onClick={() => startPresentation('presenter')}
-              className="flex items-center gap-2 px-3 py-2 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded text-xs transition"
-            >
-              <Tv size={15} />
-              <span>Presenter Dual View</span>
-            </button>
-          </div>
-        )}
+          {/* =========================================================================
+              TAB: FILES (Large-Icon / Bottom-Text Presentation Storage & Exports)
+             ========================================================================= */}
+          {activeRibbonTab === 'files' && (
+            <div className="flex items-center gap-3 h-full py-1.5">
+              {/* Home & Templates */}
+              <button
+                onClick={() => setView('home')}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-cyan-700 transition cursor-pointer min-w-20 h-18"
+                title="Go to Master Template Gallery"
+              >
+                <Home className="size-6 text-cyan-600" />
+                <span className="text-xs mt-1 font-medium">Templates</span>
+              </button>
 
-        {/* TAB: REVIEW */}
-        {activeRibbonTab === 'review' && (
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Activity size={16} className="text-emerald-400" />
-              <span className="text-xs text-slate-300">
-                ISO/IEC 25010 Quality Verification: Functional Suitability & Offline Reliability Active.
+              {/* Blank Presentation */}
+              <button
+                onClick={() => {
+                  setView('workspace');
+                }}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-cyan-700 transition cursor-pointer min-w-20 h-18"
+                title="Create New Blank Document"
+              >
+                <FilePlus className="size-6 text-slate-600" />
+                <span className="text-xs mt-1 font-medium">New Blank</span>
+              </button>
+
+              {/* Open Native .kqs File */}
+              <button
+                onClick={() => kqsInputRef.current?.click()}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-emerald-700 transition cursor-pointer min-w-20 h-18"
+                title="Open Offline .kqs Presentation Container"
+              >
+                <FolderOpen className="size-6 text-emerald-600" />
+                <span className="text-xs mt-1 font-medium">Open .kqs</span>
+              </button>
+
+              <div className="h-16 w-px bg-slate-200" />
+
+              {/* Save Native .kqs File */}
+              <button
+                onClick={() => setView('backstage')}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-emerald-700 transition cursor-pointer min-w-20 h-18"
+                title="Package Offline .kqs Container"
+              >
+                <Save className="size-6 text-emerald-600" />
+                <span className="text-xs mt-1 font-medium">Save .kqs</span>
+              </button>
+
+              {/* Export PDF */}
+              <button
+                onClick={() => setView('backstage')}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-rose-700 transition cursor-pointer min-w-20 h-18"
+                title="Export Slide Deck to PDF"
+              >
+                <FileDown className="size-6 text-rose-600" />
+                <span className="text-xs mt-1 font-medium">Export PDF</span>
+              </button>
+
+              {/* Export PPTX */}
+              <button
+                onClick={() => setView('backstage')}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-amber-700 transition cursor-pointer min-w-20 h-18"
+                title="Export Bare PowerPoint Presentation"
+              >
+                <FileSpreadsheet className="size-6 text-amber-600" />
+                <span className="text-xs mt-1 font-medium">Export PPTX</span>
+              </button>
+
+              <div className="h-16 w-px bg-slate-200" />
+
+              {/* Presentation Metadata */}
+              <button
+                onClick={() => setView('backstage')}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-indigo-700 transition cursor-pointer min-w-20 h-18"
+                title="View Subject, Author, and ISO 25010 Metadata"
+              >
+                <Info className="size-6 text-indigo-600" />
+                <span className="text-xs mt-1 font-medium">Info</span>
+              </button>
+            </div>
+          )}
+
+          {/* =========================================================================
+              TAB: INSERT (Interactive Elements & Tables)
+             ========================================================================= */}
+          {activeRibbonTab === 'insert' && (
+            <div className="flex items-center gap-3 h-full py-1.5">
+              <button
+                onClick={handleAddText}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-cyan-700 transition cursor-pointer min-w-16 h-18"
+              >
+                <Type className="size-6 text-cyan-600" />
+                <span className="text-xs mt-1 font-medium">Text Box</span>
+              </button>
+
+              <ShapesDropdownMenu onSelectShape={handleSelectShape} />
+
+              <button
+                onClick={() => setIsIconPickerOpen(true)}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-cyan-700 transition cursor-pointer min-w-16 h-18"
+              >
+                <i className="fa-regular fa-star text-2xl text-cyan-600" />
+                <span className="text-xs mt-1 font-medium">Icons</span>
+              </button>
+
+              <TableDropdownMenu onInsertTable={handleInsertTable} />
+
+              <button
+                onClick={handleAddScrollFrame}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-emerald-50 text-slate-800 hover:text-emerald-800 transition cursor-pointer min-w-20 h-18 border border-transparent hover:border-emerald-200"
+                title="Insert a scrollable frame container (opens in dedicated Frame Editor)"
+              >
+                <Maximize2 className="size-6 text-emerald-700" />
+                <span className="text-xs mt-1 font-semibold text-emerald-900">Scroll Frame</span>
+              </button>
+
+              <div className="h-16 w-px bg-slate-200" />
+
+              {/* Media Ingestion Components */}
+              <button
+                onClick={() => imageInputRef.current?.click()}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-emerald-700 transition cursor-pointer min-w-16 h-18"
+                title="Insert Image (PNG, JPG, WebP, SVG, GIF)"
+              >
+                <ImageIcon className="size-6 text-emerald-600" />
+                <span className="text-xs mt-1 font-medium">Image</span>
+              </button>
+
+              <button
+                onClick={() => videoInputRef.current?.click()}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-cyan-700 transition cursor-pointer min-w-16 h-18"
+                title="Insert Video (MP4, WebM, OGG)"
+              >
+                <Video className="size-6 text-cyan-600" />
+                <span className="text-xs mt-1 font-medium">Video</span>
+              </button>
+
+              <button
+                onClick={() => audioInputRef.current?.click()}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-purple-700 transition cursor-pointer min-w-16 h-18"
+                title="Insert Audio (MP3, WAV, OGG)"
+              >
+                <Volume2 className="size-6 text-purple-600" />
+                <span className="text-xs mt-1 font-medium">Audio</span>
+              </button>
+
+              <div className="h-16 w-px bg-slate-200" />
+
+              {/* Interactive STEM Components */}
+              <button
+                onClick={handleAddInteractiveInput}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-cyan-700 transition cursor-pointer min-w-20 h-18"
+              >
+                <CheckSquare className="size-6 text-emerald-600" />
+                <span className="text-xs mt-1 font-medium">Regex Input</span>
+              </button>
+
+              <button
+                onClick={handleAddInteractiveButton}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-cyan-700 transition cursor-pointer min-w-20 h-18"
+              >
+                <MousePointer className="size-6 text-indigo-600" />
+                <span className="text-xs mt-1 font-medium">Action Trigger</span>
+              </button>
+
+              <button
+                onClick={handleAddQuiz}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-slate-100 text-slate-800 hover:text-cyan-700 transition cursor-pointer min-w-20 h-18"
+              >
+                <HelpCircle className="size-6 text-amber-600" />
+                <span className="text-xs mt-1 font-medium">Quiz Card</span>
+              </button>
+            </div>
+          )}
+
+          {/* =========================================================================
+              TAB: TRANSITIONS
+             ========================================================================= */}
+          {activeRibbonTab === 'transitions' && (
+            <div className="flex items-center gap-3 h-full py-1.5">
+              {/* Preview Button */}
+              <button
+                onClick={() => {
+                  const viewportEl = window.document.getElementById('slide-viewport');
+                  if (viewportEl && activeSlide && activeSlide.transition?.type !== 'none') {
+                    playSlideTransitionPreview(viewportEl, activeSlide.transition);
+                  }
+                }}
+                disabled={!activeSlide || !activeSlide.transition || activeSlide.transition.type === 'none'}
+                className="flex flex-col items-center justify-center p-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white transition cursor-pointer min-w-20 h-18 shadow-2xs"
+                title={!activeSlide || activeSlide.transition?.type === 'none' ? 'Select a transition effect to preview' : 'Preview Slide Transition'}
+              >
+                <Play className="size-5 fill-white mb-1" />
+                <span className="text-xs font-semibold">Preview</span>
+              </button>
+
+              <div className="h-16 w-px bg-slate-200" />
+
+              {/* Transition Effects */}
+              {(['none', 'fade', 'slide_left', 'slide_right', 'slide_up', 'zoom', 'flip'] as SlideTransitionType[]).map(
+                (effect) => (
+                  <button
+                    key={effect}
+                    onClick={() => {
+                      if (!activeSlideId) return;
+                      const currentTransition: SlideTransition = activeSlide?.transition || {
+                        type: 'fade',
+                        duration: 0.6,
+                        timingFunction: 'ease',
+                      };
+                      const nextTransition: SlideTransition = {
+                        ...currentTransition,
+                        type: effect,
+                        duration: currentTransition.duration || 0.6,
+                        timingFunction: currentTransition.timingFunction || 'ease',
+                      };
+                      updateSlideTransition(activeSlideId, nextTransition);
+                      if (effect !== 'none') {
+                        const viewportEl = window.document.getElementById('slide-viewport');
+                        if (viewportEl) {
+                          playSlideTransitionPreview(viewportEl, nextTransition);
+                        }
+                      }
+                    }}
+                    className={cn(
+                      'flex flex-col items-center justify-center p-2 rounded-xl transition cursor-pointer min-w-18 h-18 border',
+                      activeSlide?.transition.type === effect
+                        ? 'bg-emerald-50 border-emerald-600 text-emerald-900 font-bold shadow-2xs'
+                        : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-700'
+                    )}
+                  >
+                    <Sparkles className="size-5 text-emerald-700 mb-1" />
+                    <span className="text-xs capitalize font-medium">{effect.replace(/_/g, ' ')}</span>
+                  </button>
+                )
+              )}
+
+              <div className="h-16 w-px bg-slate-200" />
+
+              {/* Bézier Easing & Timing Pod */}
+              <div className="flex flex-col justify-between h-18 py-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-slate-500 font-medium">Easing:</span>
+                  <select
+                    value={
+                      BEZIER_EASING_PRESETS.find(
+                        (b) => b.curve === activeSlide?.transition.bezierCurve
+                      )?.id || 'ease_out_smooth'
+                    }
+                    onChange={(e) => {
+                      if (!activeSlideId) return;
+                      const preset = BEZIER_EASING_PRESETS.find((b) => b.id === e.target.value);
+                      if (preset && activeSlide) {
+                        updateSlideTransition(activeSlideId, {
+                          ...activeSlide.transition,
+                          bezierCurve: preset.curve,
+                        });
+                      }
+                    }}
+                    className="h-6 bg-white border border-slate-200 rounded px-1 text-[11px] text-slate-800 font-medium"
+                  >
+                    {BEZIER_EASING_PRESETS.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-slate-500 font-medium">Duration:</span>
+                  <select
+                    value={activeSlide?.transition.duration ?? 0.6}
+                    onChange={(e) => {
+                      if (!activeSlideId || !activeSlide) return;
+                      updateSlideTransition(activeSlideId, {
+                        ...activeSlide.transition,
+                        duration: Number(e.target.value),
+                      });
+                    }}
+                    className="h-6 bg-white border border-slate-200 rounded px-1 text-[11px] text-slate-800 font-mono"
+                  >
+                    <option value={0.3}>0.3s (Fast)</option>
+                    <option value={0.6}>0.6s (Standard)</option>
+                    <option value={1.0}>1.0s (Smooth)</option>
+                    <option value={1.5}>1.5s (Cinematic)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================================
+              TAB: ANIMATIONS (Entrance, Emphasis, Exit Presets & Modal Gallery)
+             ========================================================================= */}
+          {activeRibbonTab === 'animations' && (
+            <div className="flex items-center gap-3 h-full py-1.5 overflow-x-auto">
+              {/* Preview Button Pod */}
+              <button
+                onClick={() => {
+                  if (!selectedElementId) return;
+                  const domEl = window.document.getElementById(`canvas-element-${selectedElementId}`);
+                  if (domEl) {
+                    const preset = selectedElement?.animations?.[0]?.preset || 'fade_in';
+                    const dur = selectedElement?.animations?.[0]?.duration;
+                    playElementAnimation(domEl, preset, { duration: dur });
+                  }
+                }}
+                disabled={!selectedElementId}
+                className="flex flex-col items-center justify-center p-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white transition cursor-pointer min-w-20 h-18 shadow-2xs shrink-0"
+                title={selectedElementId ? "Preview Animation on Selected Element" : "Select an element to preview"}
+              >
+                <Play className="size-5 fill-white mb-1" />
+                <span className="text-xs font-semibold">Preview</span>
+              </button>
+
+              <div className="h-16 w-px bg-slate-200 shrink-0" />
+
+              {/* Entrance Presets Pod */}
+              <div className="flex flex-col justify-between h-18 shrink-0">
+                <div className="flex items-center gap-1.5">
+                  {[
+                    { id: 'fade_in', label: 'Fade In' },
+                    { id: 'slide_in_up', label: 'Fly Up' },
+                    { id: 'slide_in_left', label: 'Fly Left' },
+                    { id: 'zoom_in', label: 'Zoom In' },
+                    { id: 'bounce_in', label: 'Bounce In' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.id}
+                      disabled={!selectedElementId}
+                      onClick={() => {
+                        if (!selectedElementId) return;
+                        addAnimation(selectedElementId, {
+                          id: `anim_${Date.now()}`,
+                          category: 'entrance',
+                          preset: preset.id as AnimationPreset,
+                          trigger: 'on_slide_enter',
+                          duration: 0.6,
+                          delay: 0.1,
+                          easing: 'power2.out',
+                          repeat: 0,
+                        });
+                        const domEl = window.document.getElementById(`canvas-element-${selectedElementId}`);
+                        if (domEl) {
+                          playElementAnimation(domEl, preset.id as AnimationPreset, { duration: 0.6 });
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 disabled:opacity-30 disabled:cursor-not-allowed border border-emerald-200 text-emerald-950 font-medium text-[11px] transition cursor-pointer"
+                      title={`Add ${preset.label} (Entrance)`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[9px] text-emerald-800 font-bold uppercase tracking-wider font-mono">
+                  Entrance Presets
+                </span>
+              </div>
+
+              <div className="h-16 w-px bg-slate-200 shrink-0" />
+
+              {/* Emphasis Presets Pod */}
+              <div className="flex flex-col justify-between h-18 shrink-0">
+                <div className="flex items-center gap-1.5">
+                  {[
+                    { id: 'pulse', label: 'Pulse' },
+                    { id: 'flash', label: 'Flash' },
+                    { id: 'spin', label: '360° Spin' },
+                    { id: 'shake', label: 'Shake' },
+                    { id: 'bounce', label: 'Bounce' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.id}
+                      disabled={!selectedElementId}
+                      onClick={() => {
+                        if (!selectedElementId) return;
+                        addAnimation(selectedElementId, {
+                          id: `anim_${Date.now()}`,
+                          category: 'emphasis',
+                          preset: preset.id as AnimationPreset,
+                          trigger: 'on_click',
+                          duration: 0.6,
+                          delay: 0,
+                          easing: 'power2.inOut',
+                          repeat: 0,
+                        });
+                        const domEl = window.document.getElementById(`canvas-element-${selectedElementId}`);
+                        if (domEl) {
+                          playElementAnimation(domEl, preset.id as AnimationPreset, { duration: 0.6 });
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-amber-50 hover:bg-amber-100 disabled:opacity-30 disabled:cursor-not-allowed border border-amber-200 text-amber-950 font-medium text-[11px] transition cursor-pointer"
+                      title={`Add ${preset.label} (Emphasis)`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[9px] text-amber-800 font-bold uppercase tracking-wider font-mono">
+                  Emphasis Presets
+                </span>
+              </div>
+
+              <div className="h-16 w-px bg-slate-200 shrink-0" />
+
+              {/* Exit Presets Pod */}
+              <div className="flex flex-col justify-between h-18 shrink-0">
+                <div className="flex items-center gap-1.5">
+                  {[
+                    { id: 'fade_out', label: 'Fade Out' },
+                    { id: 'slide_out_down', label: 'Fly Down' },
+                    { id: 'zoom_out', label: 'Zoom Out' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.id}
+                      disabled={!selectedElementId}
+                      onClick={() => {
+                        if (!selectedElementId) return;
+                        addAnimation(selectedElementId, {
+                          id: `anim_${Date.now()}`,
+                          category: 'exit',
+                          preset: preset.id as AnimationPreset,
+                          trigger: 'on_click',
+                          duration: 0.6,
+                          delay: 0,
+                          easing: 'power2.in',
+                          repeat: 0,
+                        });
+                        const domEl = window.document.getElementById(`canvas-element-${selectedElementId}`);
+                        if (domEl) {
+                          playElementAnimation(domEl, preset.id as AnimationPreset, { duration: 0.6 });
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-rose-50 hover:bg-rose-100 disabled:opacity-30 disabled:cursor-not-allowed border border-rose-200 text-rose-950 font-medium text-[11px] transition cursor-pointer"
+                      title={`Add ${preset.label} (Exit)`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[9px] text-rose-800 font-bold uppercase tracking-wider font-mono">
+                  Exit Presets
+                </span>
+              </div>
+
+              <div className="h-16 w-px bg-slate-200 shrink-0" />
+
+              {/* Movable Preset Gallery Card Dialog Button */}
+              <button
+                onClick={() => setIsAnimPresetModalOpen(true)}
+                disabled={!selectedElementId}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-emerald-50 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-900 border border-slate-200 hover:border-emerald-300 transition cursor-pointer min-w-20 h-18 shadow-2xs shrink-0"
+                title="Open Movable Preset Dialog Card"
+              >
+                <Sparkles className="size-6 text-emerald-700" />
+                <span className="text-xs mt-1 font-semibold">Preset Card</span>
+              </button>
+            </div>
+          )}
+
+          {/* =========================================================================
+              TAB: PRESENTATION
+             ========================================================================= */}
+          {activeRibbonTab === 'presentation' && (
+            <div className="flex items-center gap-3 h-full py-1.5">
+              <button
+                onClick={() => startPresentation('fullscreen')}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-cyan-50 text-cyan-800 hover:text-cyan-900 transition cursor-pointer min-w-20 h-18"
+              >
+                <Monitor className="size-6 text-cyan-600" />
+                <span className="text-xs mt-1 font-medium">Fullscreen</span>
+              </button>
+
+              <button
+                onClick={() => startPresentation('presenter')}
+                className="flex flex-col items-center justify-center p-2 rounded-xl hover:bg-indigo-50 text-indigo-800 hover:text-indigo-900 transition cursor-pointer min-w-20 h-18"
+              >
+                <Tv className="size-6 text-indigo-600" />
+                <span className="text-xs mt-1 font-medium">Presenter View</span>
+              </button>
+            </div>
+          )}
+
+          {/* Other tabs placeholder */}
+          {(activeRibbonTab === 'functions' || activeRibbonTab === 'review') && (
+            <div className="flex items-center gap-2 text-xs text-slate-500 py-3">
+              <Sparkles className="size-4 text-cyan-600" />
+              <span>
+                {activeRibbonTab.charAt(0).toUpperCase() + activeRibbonTab.slice(1)} tools are configured in the Right
+                Property Inspector.
               </span>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
+
+      {/* Movable FontAwesome Icon Picker Dialog (Mini-calculator size, draggable) */}
+      <MovableIconPickerDialog
+        isOpen={isIconPickerOpen}
+        onClose={() => setIsIconPickerOpen(false)}
+        onSelectIcon={handleSelectIcon}
+      />
+
+      {/* Movable Keyframe Animation Preset Modal */}
+      <AnimationPresetModal
+        isOpen={isAnimPresetModalOpen}
+        onClose={() => setIsAnimPresetModalOpen(false)}
+        selectedElementId={selectedElementId}
+        selectedElementName={selectedElement?.name}
+        onAddAnimation={(anim) => {
+          if (selectedElementId) {
+            addAnimation(selectedElementId, anim);
+          }
+        }}
+      />
+
+      {/* Hidden File Ingestion Inputs for Progressive Media & .kqs Containers */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
+        className="hidden"
+        onChange={handleImageFileSelected}
+      />
+      <input
+        ref={videoInputRef}
+        type="file"
+        accept="video/mp4,video/webm,video/ogg"
+        className="hidden"
+        onChange={handleVideoFileSelected}
+      />
+      <input
+        ref={audioInputRef}
+        type="file"
+        accept="audio/mp3,audio/wav,audio/ogg,audio/mpeg"
+        className="hidden"
+        onChange={handleAudioFileSelected}
+      />
+      <input
+        ref={kqsInputRef}
+        type="file"
+        accept=".kqs,application/zip"
+        className="hidden"
+        onChange={handleKqsFileSelected}
+      />
     </header>
   );
 };
-

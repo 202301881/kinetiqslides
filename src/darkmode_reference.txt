@@ -1,0 +1,61 @@
+# ==============================================================================
+# KINETIQ SLIDES - DARK MODE TOKENS & STYLING REFERENCE
+# Reserved instances for future Dark Mode toggle implementation
+# ==============================================================================
+
+[GLOBAL TOKENS]
+Surface Primary (Canvas Void): #090d16 / #060911 (canvas-checkerboard dot: rgba(255, 255, 255, 0.07))
+Surface Secondary (App Chrome & Top Bar): #0f172a (slate-900)
+Surface Tertiary (Panels / Sidebars): #0b0f19 / #020617 (slate-950)
+Surface Card & Container: #1e293b (slate-800)
+Surface Elevated: #334155 (slate-700)
+Border Subtle: #1e293b / rgba(255, 255, 255, 0.08)
+Border Strong: #334155 / rgba(255, 255, 255, 0.16)
+Text Main: #f8fafc (slate-50)
+Text Muted: #94a3b8 (slate-400)
+Text Subtle: #64748b (slate-500)
+Brand Primary (Accent): #06b6d4 (cyan-500) / #38bdf8 (sky-400)
+Brand Secondary: #2563eb (blue-600)
+Success Tone: #10b981 (emerald-500), bg: #022c22 (emerald-950/80), border: #065f46 (emerald-800)
+Warning Tone: #f59e0b (amber-500), bg: #451a03 (amber-950/80), border: #92400e (amber-800)
+Danger / Rose Tone: #f43f5e (rose-500), bg: #4c0519 (rose-950/80), border: #9f1239 (rose-800)
+
+[DEFAULT SLIDE PRESENTATION CANVAS (DARK MODE)]
+Slide Background: #0f172a (Deep Slate)
+Slide Main Title Color: #f8fafc (White)
+Slide Subtitle / Tag Color: #94a3b8 (Slate 400) / #38bdf8 (Sky 400)
+Slide Card Container: #1e293b, border: #334155
+Slide Table Header: #2563eb, Table Cell: #1e293b, Table Border: #334155
+Slide Input Field: bg-slate-900/95, border-cyan-500/80, text-slate-100, placeholder-slate-500
+Slide Quiz Card: bg-slate-900/95, border-slate-700/80, text-slate-100, options: bg-slate-800/90
+
+[APP CHROME & NAVIGATION (DARK MODE)]
+Ribbon Bar:
+  - Header Container: bg-slate-900 border-b border-slate-800/80 text-slate-200
+  - Nav Tabs Container: bg-slate-950 border-b border-slate-800/80
+  - Active Tab: bg-slate-900 text-cyan-400 border-b-2 border-cyan-400
+  - Inactive Tab: text-slate-400 hover:text-slate-200 hover:bg-slate-900/40
+  - Command Strip: bg-slate-900 text-slate-200, dividers: bg-slate-800
+  - Buttons: hover:bg-slate-800 text-slate-200
+
+Slide Thumbnail Sidebar:
+  - Container: bg-slate-950 border-r border-slate-800/80
+  - Header: text-slate-400 border-b border-slate-800/80
+  - Active Slide Card: bg-slate-900 border-cyan-500 ring-1 ring-cyan-500/40
+  - Inactive Slide Card: bg-slate-900/60 border-slate-800/80 hover:bg-slate-900
+
+Property Inspector:
+  - Container: bg-slate-900 border-l border-slate-800/80 text-slate-300
+  - Tabs Strip: bg-slate-950 border-b border-slate-800 text-slate-400
+  - Input Fields: bg-slate-950 border-slate-800 text-slate-200 focus:border-cyan-500/60
+
+Status Bar:
+  - Container: bg-slate-950 border-t border-slate-800/80 text-slate-400
+  - Progress Text: text-slate-300
+  - Sliders: bg-slate-800 accent-cyan-500
+
+Pages (Homepage / Backstage):
+  - Background: bg-slate-950 text-slate-100
+  - Cards: bg-slate-900 border-slate-800/80 hover:border-cyan-500/70
+  - Primary CTA: bg-cyan-600 hover:bg-cyan-500 text-slate-950
+

@@ -10,7 +10,7 @@ export const createDefaultDocument = (): PresentationDocument => {
       id: slide1Id,
       order: 0,
       title: 'Introduction to Photosynthesis',
-      backgroundColor: '#0f172a', // Deep slate / dark mode default
+      backgroundColor: '#ffffff', // Default Clean Light Mode
       transition: { type: 'fade', duration: 0.5, timingFunction: 'ease-in-out' },
       notes: 'Welcome class to General Biology. Today we explore solar energy conversion in plant chloroplasts.',
       elements: [
@@ -33,7 +33,7 @@ export const createDefaultDocument = (): PresentationDocument => {
           fontWeight: '600',
           fontStyle: 'normal',
           textAlign: 'left',
-          textColor: '#38bdf8', // sky-400
+          textColor: '#0284c7', // sky-600
           animations: [
             {
               id: 'anim_intro_tag',
@@ -66,7 +66,7 @@ export const createDefaultDocument = (): PresentationDocument => {
           fontWeight: '800',
           fontStyle: 'normal',
           textAlign: 'left',
-          textColor: '#f8fafc',
+          textColor: '#0f172a', // Deep high-contrast charcoal
           lineHeight: 1.2,
           animations: [
             {
@@ -100,7 +100,7 @@ export const createDefaultDocument = (): PresentationDocument => {
           fontWeight: 'normal',
           fontStyle: 'normal',
           textAlign: 'left',
-          textColor: '#94a3b8',
+          textColor: '#475569', // Slate-600
           animations: [
             {
               id: 'anim_intro_sub',
@@ -124,12 +124,12 @@ export const createDefaultDocument = (): PresentationDocument => {
           width: 700,
           height: 680,
           rotation: 0,
-          opacity: 0.9,
+          opacity: 0.95,
           zIndex: 1,
           isLocked: false,
           isHidden: false,
-          fillColor: '#1e293b',
-          strokeColor: '#334155',
+          fillColor: '#f8fafc',
+          strokeColor: '#cbd5e1',
           strokeWidth: 2,
           borderRadius: 24,
           animations: [],
@@ -154,7 +154,7 @@ export const createDefaultDocument = (): PresentationDocument => {
           fontWeight: 'bold',
           fontStyle: 'normal',
           textAlign: 'center',
-          textColor: '#4ade80', // green-400
+          textColor: '#15803d', // Green-700
           animations: [],
           interactiveHooks: [],
         },
@@ -180,7 +180,7 @@ export const createDefaultDocument = (): PresentationDocument => {
             {
               id: 'hook_reveal_detail',
               name: 'Reveal Chloroplast Fact',
-              event: 'click',
+              trigger: 'click',
               targetElementId: 'elem_hidden_fact',
               action: 'toggle_visibility',
             },
@@ -205,7 +205,7 @@ export const createDefaultDocument = (): PresentationDocument => {
           fontWeight: 'normal',
           fontStyle: 'normal',
           textAlign: 'left',
-          textColor: '#e2e8f0',
+          textColor: '#1e293b',
           animations: [
             {
               id: 'anim_reveal_pulse',
@@ -225,7 +225,7 @@ export const createDefaultDocument = (): PresentationDocument => {
       id: slide2Id,
       order: 1,
       title: 'Interactive Formula & Input Validation',
-      backgroundColor: '#0f172a',
+      backgroundColor: '#ffffff',
       transition: { type: 'slide_left', duration: 0.5, timingFunction: 'ease' },
       notes: 'Have students enter the expected chemical product in the interactive field.',
       elements: [
@@ -248,7 +248,7 @@ export const createDefaultDocument = (): PresentationDocument => {
           fontWeight: 'bold',
           fontStyle: 'normal',
           textAlign: 'left',
-          textColor: '#f8fafc',
+          textColor: '#0f172a',
           animations: [],
           interactiveHooks: [],
         },
@@ -271,7 +271,7 @@ export const createDefaultDocument = (): PresentationDocument => {
           fontWeight: 'normal',
           fontStyle: 'normal',
           textAlign: 'left',
-          textColor: '#94a3b8',
+          textColor: '#475569',
           animations: [],
           interactiveHooks: [],
         },
@@ -313,9 +313,9 @@ export const createDefaultDocument = (): PresentationDocument => {
             ['Inputs', 'H₂O, Photons, NADP+', 'CO₂, ATP, NADPH'],
             ['Primary Outputs', 'O₂, ATP, NADPH', 'G3P (Sugar precursor)'],
           ],
-          headerBgColor: '#2563eb',
-          cellBgColor: '#1e293b',
-          borderColor: '#475569',
+          headerBgColor: '#0284c7',
+          cellBgColor: '#f8fafc',
+          borderColor: '#cbd5e1',
           x: 800,
           y: 280,
           width: 1000,
@@ -334,7 +334,7 @@ export const createDefaultDocument = (): PresentationDocument => {
       id: slide3Id,
       order: 2,
       title: 'Formative Assessment Quiz',
-      backgroundColor: '#0f172a',
+      backgroundColor: '#ffffff',
       transition: { type: 'zoom', duration: 0.5, timingFunction: 'ease-in-out' },
       notes: 'Interactive quiz card with immediate scoring for formative evaluation.',
       elements: [
@@ -357,7 +357,7 @@ export const createDefaultDocument = (): PresentationDocument => {
           fontWeight: 'bold',
           fontStyle: 'normal',
           textAlign: 'left',
-          textColor: '#f8fafc',
+          textColor: '#0f172a',
           animations: [],
           interactiveHooks: [],
         },
@@ -406,7 +406,7 @@ export const createDefaultDocument = (): PresentationDocument => {
     settings: {
       aspectRatio: '16:9',
       dimensions: { width: 1920, height: 1080 },
-      theme: 'dark',
+      theme: 'light',
       autoSaveIntervalMs: 30000,
       locale: 'en-US',
     },
@@ -418,4 +418,3 @@ export const createDefaultDocument = (): PresentationDocument => {
     },
   };
 };
-
