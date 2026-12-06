@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+/* =========================================================
+   KINETIQ SLIDES — GLOBAL DESIGN SYSTEM
+   Modern Academic Studio: midnight navy, electric blue,
+   soft lavender, and a calm light workspace.
+   ========================================================= */
+
+:root {
+  color-scheme: light;
+
+  /* Core surfaces */
+  --bg-primary: #f3f5fb;
+  --bg-secondary: #ffffff;
+  --bg-surface: #f8f9fd;
+  --bg-surface-elevated: #ffffff;
+  --bg-sidebar: #111b35;
+  --bg-sidebar-soft: #1b294b;
+
+  /* Brand palette */
+  --brand-navy: #111b35;
+  --brand-navy-deep: #0b1328;
+  --brand-blue: #4169e1;
+  --brand-blue-strong: #3157d5;
+  --brand-blue-soft: #eaf0ff;
+  --brand-lavender: #9188e8;
+  --brand-lavender-soft: #f0efff;
+
+  /* Borders and text */
+  --border-subtle: #e6e9f2;
+  --border-strong: #d3d9e8;
+  --accent-cyan: #4169e1;
+  --accent-sky: #3157d5;
+  --accent-blue: #4169e1;
+  --text-main: #17213a;
+  --text-muted: #65708a;
+  --text-subtle: #929bb0;
+
+  /* Elevation and focus */
+  --shadow-soft: 0 2px 8px rgba(24, 38, 75, 0.045);
+  --shadow-card: 0 8px 24px rgba(24, 38, 75, 0.075);
+  --shadow-floating: 0 18px 48px rgba(24, 38, 75, 0.13);
+  --focus-ring: 0 0 0 3px rgba(65, 105, 225, 0.18);
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+}
+
+html,
+body,
+#root {
+  min-width: 0;
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--text-main);
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(145, 136, 232, 0.09), transparent 34%),
+    radial-gradient(ellipse at 92% 100%, rgba(65, 105, 225, 0.07), transparent 38%),
+    var(--bg-primary);
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Keep fields selectable even though the editor UI is not. */
+input,
+textarea,
+[contenteditable="true"] {
+  user-select: text;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  outline: none;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  color: #17213a;
+  background: rgba(145, 136, 232, 0.25);
+}
+
+/* Refined scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(232, 236, 246, 0.72);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c8d0e2;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #aab6d0;
+  background-clip: padding-box;
+}
+
+/* Layered elevation */
+.shadow-beautiful-sm {
+  box-shadow: 0 1px 3px rgba(24, 38, 75, 0.055), 0 0 0 1px rgba(24, 38, 75, 0.045);
+}
+
+.shadow-beautiful-md {
+  box-shadow: 0 5px 14px rgba(24, 38, 75, 0.075), 0 1px 3px rgba(24, 38, 75, 0.045);
+}
+
+.shadow-beautiful-lg {
+  box-shadow: 0 12px 30px rgba(24, 38, 75, 0.10), 0 2px 6px rgba(24, 38, 75, 0.045);
+}
+
+.shadow-canvas-slide {
+  box-shadow:
+    0 22px 48px rgba(26, 39, 75, 0.16),
+    0 4px 12px rgba(26, 39, 75, 0.07),
+    0 0 0 1px rgba(26, 39, 75, 0.09);
+}
+
+/* The slide editing desk */
+.canvas-checkerboard {
+  background-color: #edf0f8;
+  background-image: radial-gradient(rgba(79, 96, 145, 0.16) 0.8px, transparent 0.8px);
+  background-size: 22px 22px;
+  background-position: -11px -11px;
+}
+
+/* Selection and keyboard focus */
+.selected-element-box {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 2px;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Small reusable brand treatments for components that opt in */
+.kinetiq-brand-gradient {
+  background: linear-gradient(135deg, var(--brand-blue) 0%, var(--brand-lavender) 100%);
+}
+
+.kinetiq-panel {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-soft);
+}
+
+.kinetiq-soft-glow {
+  box-shadow: 0 8px 24px rgba(65, 105, 225, 0.16);
+}
